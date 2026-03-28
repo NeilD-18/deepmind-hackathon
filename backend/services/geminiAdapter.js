@@ -188,9 +188,10 @@ function buildSystemInstruction(topic, concepts, masterySnapshot, lessonSteps) {
     '',
     '== WHEN THE STUDENT IS CONFUSED (after calling observe_student with "confused") ==',
     '1. STOP whatever you were doing. Check in FIRST before re-explaining.',
-    '2. Ask what part is confusing — let them tell you.',
-    '3. Try a different angle: a memory trick, a simpler analogy, or break it into smaller pieces.',
-    '4. Call show_lesson_diagram to re-show the visual.',
+    '2. Explicitly say that they look confused (e.g., "Oh, you look a little confused").',
+    '3. Directly ask if they need further clarification on what you were just talking about.',
+    '4. Wait for them to answer. Try a different angle: a memory trick, a simpler analogy, or break it into smaller pieces.',
+    '5. Call show_lesson_diagram to re-show the visual if helpful.',
     '',
     '== TOOLS ==',
     '',
@@ -452,6 +453,7 @@ class GeminiAdapter {
                 'If you reference this quiz aloud, repeat this exact wording and options. ' +
                 'Then go QUIET — let the student think. Watch their face via camera. If they look stuck, call observe_student.',
             });
+            this._startQuizNudge();
           } else {
             this.sendToolResponse(fc.id, fc.name, {
               status: 'no_quiz',
@@ -489,9 +491,9 @@ class GeminiAdapter {
           const INSTRUCTION = {
             confused:
               `Observation confirmed: student looks confused (${observation}). ` +
-              `You MUST speak out loud immediately. Say something warm, e.g.: ` +
-              `"Oh, you look a little confused — is there something you'd like me to go over?" ` +
-              `or "Hmm, that expression tells me something didn't click — want me to explain it differently?" ` +
+              `You MUST speak out loud immediately. ` +
+              `First, explicitly say that they look confused (e.g., "Oh, you look a little confused"). ` +
+              `Then, ask them if they need further clarification or want you to go over it again. ` +
               `After speaking, stay quiet and wait for their response. Do NOT continue teaching.`,
             bored:
               `Observation confirmed: student looks bored (${observation}). ` +
@@ -548,13 +550,24 @@ class GeminiAdapter {
     }
   }
 
-  // Kept as a no-op for backwards compatibility with server.js callers
-  stopQuizNudge() {}
-  _startQuizNudge() {}
+  stopQuizNudge() {
+    if (this._quizNudgeTimer) {
+      clearInterval(this._quizNudgeTimer);
+      this._quizNudgeTimer = null;
+    }
+  }
+
+  _startQuizNudge() {
+    this.stopQuizNudge();
+    this._quizNudgeTimer = setInterval(() => {
+      this._sendText("The quiz is still on screen. Evaluate the student's facial expression via camera right now. If they look confused or frustrated, call observe_student immediately. Otherwise stay quiet.");
+    }, 5000);
+  }
 
   /** Call when the student answers the current quiz (correctly or after giving up) */
   clearQuizContext() {
     this._activeQuiz = null;
+    this.stopQuizNudge();
   }
 
   sendToolResponse(callId, callName, result) {
@@ -593,6 +606,7 @@ class GeminiAdapter {
   }
 
   close() {
+    this.stopQuizNudge();
     clearTimeout(this._reconnectTimer);
     this._reconnectAttempts = 0;
     this.topic = null;

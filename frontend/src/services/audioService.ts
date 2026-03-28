@@ -46,6 +46,9 @@ export class AudioService {
       },
     });
     this.micStream = stream;
+    for (const track of stream.getAudioTracks()) {
+      track.enabled = !this._muted;
+    }
 
     const ctx = new AudioContext({ sampleRate: MIC_SAMPLE_RATE });
     this.micCtx = ctx;

@@ -23,7 +23,7 @@ class SupabaseRecapStore {
     query.set('order', 'created_at.desc');
     if (userId) query.set('user_id', `eq.${userId}`);
     const rows = await this._request(`/rest/v1/lesson_recaps?${query.toString()}`);
-    return (rows || []).map((r) => this._toClientRecord(r));
+    return (rows || []).map((row) => this._toClientRecord(this._fromRow(row)));
   }
 
   async getById(id) {

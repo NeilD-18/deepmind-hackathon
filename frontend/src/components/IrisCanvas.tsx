@@ -26,6 +26,10 @@ export function IrisCanvas(props: IrisCanvasProps) {
     props.kind === "diagram"
       ? (props.diagram?.title ?? "")
       : (props.quiz?.title ?? "Quick Check!");
+  const panelLabel = props.kind === "diagram" ? "Interactive Diagram" : "Knowledge Check";
+  const panelHint = props.kind === "diagram"
+    ? "Tap nodes to explore details"
+    : "Choose one answer to continue";
 
   useEffect(() => {
     console.log("[IrisCanvas] Mounted —", props.kind, props.kind === "diagram" ? props.diagram?.layout : "quiz");
@@ -37,26 +41,32 @@ export function IrisCanvas(props: IrisCanvasProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 20, scale: 0.98 }}
       transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
-      className="w-full rounded-3xl border border-white/[0.08] bg-[#0A0C1C]/80 backdrop-blur-xl overflow-hidden relative group"
-      style={{ boxShadow: "0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05)" }}
+      className="canvas-shell w-full relative group"
     >
       {/* Decorative background glow */}
-      <div className="absolute -top-24 -right-24 w-48 h-48 bg-[var(--color-accent)]/10 blur-[80px] pointer-events-none group-hover:bg-[var(--color-accent)]/15 transition-colors duration-700" />
+      <div className="absolute -top-20 -right-20 w-56 h-56 bg-[var(--color-accent)]/15 blur-[84px] pointer-events-none group-hover:bg-[var(--color-accent)]/25 transition-colors duration-700" />
+      <div className="absolute -bottom-16 -left-16 w-48 h-48 bg-cyan-300/10 blur-[72px] pointer-events-none" />
 
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.05] relative z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-[var(--color-accent)]/10 flex items-center justify-center border border-[var(--color-accent)]/20 shadow-inner">
-            <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
+      <div className="flex items-start justify-between px-6 md:px-7 py-5 border-b border-white/[0.08] relative z-10">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-white/[0.12] bg-white/[0.02] mb-2">
+            <Sparkles className="w-3.5 h-3.5 text-cyan-200/85" />
+            <span className="text-[9px] uppercase tracking-[0.22em] text-white/45 font-semibold">
+              {panelLabel}
+            </span>
           </div>
-          <span className="text-[12px] font-semibold tracking-[0.2em] uppercase text-white/50">
+          <h3 className="font-serif italic text-xl md:text-2xl text-white/90 leading-tight truncate">
             {title}
-          </span>
+          </h3>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-white/35 mt-1">
+            {panelHint}
+          </p>
         </div>
         {props.kind === "diagram" && props.diagram && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.05]">
-            <LayoutTypeIcon layout={props.diagram.layout} />
-            <span className="text-[10px] font-medium text-white/30 uppercase tracking-widest">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.12] shadow-[inset_0_0_12px_rgba(255,255,255,0.03)]">
+            <LayoutTypeIcon layout={props.diagram.layout} className="w-3.5 h-3.5 text-cyan-100/75" />
+            <span className="text-[10px] font-semibold text-white/55 uppercase tracking-widest">
               {props.diagram.layout}
             </span>
           </div>
@@ -64,7 +74,7 @@ export function IrisCanvas(props: IrisCanvasProps) {
       </div>
 
       {/* Body — sorter gets no padding so it fills the card edge-to-edge */}
-      <div className={`relative z-10 ${props.kind === "diagram" && props.diagram?.layout === "sorter" ? "" : "p-5"}`}>
+      <div className={`relative z-10 ${props.kind === "diagram" && props.diagram?.layout === "sorter" ? "" : "p-6 md:p-7"}`}>
         {props.kind === "diagram" && props.diagram && (
           <DiagramRenderer diagram={props.diagram} onNodeClick={props.onNodeClick} />
         )}
@@ -81,8 +91,8 @@ export function IrisCanvas(props: IrisCanvasProps) {
   );
 }
 
-function LayoutTypeIcon({ layout }: { layout: string }) {
-  const iconCls = "w-3 h-3 text-white/30";
+function LayoutTypeIcon({ layout, className = "" }: { layout: string; className?: string }) {
+  const iconCls = className || "w-3 h-3 text-white/30";
   switch (layout) {
     case "orbital": return <Sparkles className={iconCls} />;
     case "flow": return <ArrowRight className={iconCls} />;
@@ -407,7 +417,7 @@ function OrbitalDiagram({
   };
 
   return (
-    <div className="relative w-full" style={{ height: 360 }}>
+    <div className="relative w-full" style={{ height: "clamp(340px, 58vh, 500px)" }}>
       <canvas
         ref={canvasRef}
         className="absolute inset-0 w-full h-full"
@@ -452,9 +462,9 @@ function OrbitalDiagram({
             key="hint"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] text-white/20 tracking-[0.25em] uppercase font-bold whitespace-nowrap"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] text-white/28 tracking-[0.22em] uppercase font-semibold whitespace-nowrap"
           >
-            Click a planet to explore ✦
+            Tap a planet to inspect its details
           </motion.p>
         )}
       </AnimatePresence>
@@ -697,23 +707,28 @@ function QuizRenderer({
 
   return (
     <div className="max-w-xl mx-auto">
-      <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="text-white/90 text-[17px] font-bold tracking-tight leading-relaxed mb-6 text-center"
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="mb-6 rounded-2xl border border-white/[0.12] bg-white/[0.03] px-5 py-4 shadow-[inset_0_0_24px_rgba(255,255,255,0.02)]"
       >
-        {quiz.question}
-      </motion.p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-white/35 mb-2">
+          Question
+        </p>
+        <p className="text-white/90 text-[18px] font-semibold tracking-tight leading-relaxed">
+          {quiz.question}
+        </p>
+      </motion.div>
 
       <div className="flex flex-col gap-3">
         {quiz.options.map((opt, i) => {
           let cls =
-            "border-white/[0.08] bg-white/[0.03] text-white/70 hover:border-white/[0.2] hover:bg-white/[0.06] cursor-pointer";
+            "border-white/[0.12] bg-white/[0.03] text-white/80 hover:border-cyan-200/35 hover:bg-cyan-200/[0.05] cursor-pointer";
           if (answered) {
             if (i === quiz.correctIndex && isCorrect) {
-              cls = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.1)]";
+              cls = "border-emerald-400/45 bg-emerald-500/12 text-emerald-200 shadow-[0_0_28px_rgba(16,185,129,0.14)]";
             } else if (i === selected && !isCorrect) {
-              cls = "border-red-500/30 bg-red-500/10 text-red-300";
+              cls = "border-rose-400/45 bg-rose-500/10 text-rose-200";
             } else {
               cls = "border-white/[0.04] bg-transparent text-white/20 cursor-default";
             }
@@ -724,19 +739,19 @@ function QuizRenderer({
               whileHover={!answered ? { x: 4 } : {}}
               onClick={() => handleSelect(i)}
               disabled={answered}
-              className={`w-full text-left px-6 py-4 rounded-2xl border transition-all duration-300 group relative overflow-hidden ${cls}`}
+              className={`w-full text-left px-5 py-4 rounded-2xl border transition-all duration-300 group relative overflow-hidden ${cls}`}
             >
               <div className="flex items-center gap-4 relative z-10">
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold border transition-colors flex-shrink-0 ${
                   answered && i === quiz.correctIndex && isCorrect
-                    ? "bg-emerald-500/20 border-emerald-500/40"
+                    ? "bg-emerald-500/25 border-emerald-400/50 text-emerald-100"
                     : answered && i === selected && !isCorrect
-                      ? "bg-red-500/20 border-red-500/40"
-                      : "bg-white/[0.05] border-white/10"
+                      ? "bg-rose-500/20 border-rose-400/50 text-rose-100"
+                      : "bg-white/[0.05] border-white/15 text-white/80"
                 }`}>
                   {String.fromCharCode(65 + i)}
                 </div>
-                <span className="text-[15px] font-medium flex-1 tracking-tight">{opt}</span>
+                <span className="text-[15px] font-medium flex-1 tracking-tight leading-snug">{opt}</span>
                 {answered && i === quiz.correctIndex && isCorrect && (
                   <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="p-1 rounded-full bg-emerald-500/20 flex-shrink-0">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400" />
@@ -761,11 +776,10 @@ function QuizRenderer({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.3 }}
-            className={`mt-5 p-4 rounded-2xl border glass-panel shadow-2xl relative overflow-hidden ${
-              isCorrect ? "border-emerald-500/20" : "border-amber-500/20"
+            className={`mt-5 p-4 rounded-2xl border shadow-2xl relative overflow-hidden backdrop-blur-xl ${
+              isCorrect ? "border-emerald-400/30 bg-emerald-500/[0.08]" : "border-amber-400/35 bg-amber-500/[0.08]"
             }`}
           >
-            <div className={`absolute inset-0 opacity-[0.04] ${isCorrect ? "bg-emerald-500" : "bg-amber-500"}`} />
             <div className="relative z-10 flex items-start gap-3">
               <span className="text-xl flex-shrink-0 mt-0.5">{isCorrect ? "🎉" : "💡"}</span>
               <div className="flex-1 min-w-0">

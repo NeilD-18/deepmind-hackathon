@@ -1,15 +1,14 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Eye, Award, Loader2, Wifi, WifiOff } from "lucide-react";
+import { Eye, Award, Wifi, WifiOff } from "lucide-react";
 import { BreathingOrb } from "./components/BreathingOrb";
 import { StartLesson } from "./components/StartLesson";
 import { EventLog } from "./components/EventLog";
 import { MasteryBar } from "./components/MasteryBar";
 import { CameraFeed } from "./components/CameraFeed";
-import { BadgeGallery } from "./components/BadgeGallery";
+import { RecapJourney } from "./components/RecapJourney";
 import { IrisCanvas } from "./components/IrisCanvas";
 import { LessonComplete } from "./components/LessonComplete";
-import { geminiService } from "./services/geminiService";
 import { audioService } from "./services/audioService";
 import { useIrisSocket } from "./services/wsService";
 import { listLessonRecaps } from "./services/recapService";
@@ -70,7 +69,11 @@ function getOrCreateUserId() {
 function upsertRecap(list: LessonRecapRecord[], recap: LessonRecapRecord): LessonRecapRecord[] {
   const next = list.filter((item) => item.id !== recap.id);
   next.unshift(recap);
-  next.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  next.sort((a, b) => {
+    const aTs = Number.isFinite(Date.parse(a.createdAt)) ? Date.parse(a.createdAt) : 0;
+    const bTs = Number.isFinite(Date.parse(b.createdAt)) ? Date.parse(b.createdAt) : 0;
+    return bTs - aTs;
+  });
   return next;
 }
 
@@ -102,8 +105,7 @@ export default function App() {
   const [quizIrisText, setQuizIrisText] = useState("");
   const [activeDiagram, setActiveDiagram] = useState<ActiveDiagram>(null);
   const [activeQuiz, setActiveQuiz] = useState<ActiveQuiz>(null);
-  const [showBadges, setShowBadges] = useState(false);
-  const [isGeneratingBadge, setIsGeneratingBadge] = useState(false);
+  const [showJourney, setShowJourney] = useState(false);
   const [tutorActivated, setTutorActivated] = useState(false);
   const [lessonProgress, setLessonProgress] = useState({ step: 0, total: 0, title: "" });
   const [lessonDone, setLessonDone] = useState(false);
@@ -121,14 +123,6 @@ export default function App() {
     recapId: null,
     error: null,
   });
-  const [badges, setBadges] = useState([
-    {
-      id: "1",
-      title: "Master of Quantum Basics",
-      imageUrl: "https://picsum.photos/seed/quantum/800/600",
-      date: "MARCH 24, 2026",
-    },
-  ]);
 
   const timer = useSessionTimer(sessionState === "active");
   const sendRef = useRef<((msg: any) => void) | null>(null);
@@ -161,10 +155,10 @@ export default function App() {
   }, [loadRecaps]);
 
   useEffect(() => {
-    if (showBadges) {
+    if (showJourney) {
       loadRecaps();
     }
-  }, [showBadges, loadRecaps]);
+  }, [showJourney, loadRecaps]);
 
   useEffect(() => {
     audioService.setSpeakingCallback((speaking) => {
@@ -180,18 +174,11 @@ export default function App() {
     (msg: ServerMessage) => {
       switch (msg.type) {
         case "audio_chunk":
-          if (activeQuizRef.current && quizAwaitingAnswerRef.current) {
-            break;
-          }
           audioService.playChunk(msg.data);
           break;
 
         case "tutor_response": {
           const cleaned = cleanIrisText(msg.text);
-          if (activeQuizRef.current && quizAwaitingAnswerRef.current) {
-            setTutorText(`Quiz time: ${activeQuizRef.current.quiz.question}`);
-            break;
-          }
           setTutorText(cleaned);
           if (activeQuizRef.current !== null) {
             setQuizIrisText(cleaned);
@@ -307,6 +294,7 @@ export default function App() {
     audioService.stopMic();
     setIsListening(false);
     setIsMicMuted(false);
+    audioService.setMuted(false);
   }, []);
 
   const toggleMicMute = useCallback(() => {
@@ -370,38 +358,13 @@ export default function App() {
     [send, userId]
   );
 
-  // ── Claim badge (from victory screen) ─────────────────────────────────────
-  const handleClaimBadge = async () => {
+  // ── Finish lesson (from victory screen) ────────────────────────────────────
+  const handleFinishLesson = () => {
     stopListening();
     audioService.stopPlayback();
     quizAwaitingAnswerRef.current = false;
     send({ type: "session_end" });
     addEvent({ type: "system", label: "Session ended" });
-
-    setIsGeneratingBadge(true);
-    const imageUrl = await geminiService.generateCompletionBadge(
-      topic?.label ?? "General"
-    );
-    if (imageUrl) {
-      const date = new Date()
-        .toLocaleDateString("en-US", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        })
-        .toUpperCase();
-      setBadges((prev) => [
-        {
-          id: Date.now().toString(),
-          title: `${topic?.label ?? "Lesson"} Complete`,
-          imageUrl,
-          date,
-        },
-        ...prev,
-      ]);
-      setShowBadges(true);
-    }
-    setIsGeneratingBadge(false);
     setLessonDone(false);
     setSessionState("idle");
   };
@@ -470,7 +433,7 @@ export default function App() {
     <>
       <AnimatePresence mode="wait">
         {sessionState === "idle" ? (
-          <StartLesson key="start" onStart={handleStart} onOpenJourney={() => setShowBadges(true)} />
+          <StartLesson key="start" onStart={handleStart} onOpenJourney={() => setShowJourney(true)} />
         ) : (
           <motion.main
             key="session"
@@ -490,7 +453,7 @@ export default function App() {
               <div className="w-8 h-px bg-white/[0.07]" />
               <div className="flex-1 flex flex-col gap-2">
                 <button
-                  onClick={() => setShowBadges(true)}
+                  onClick={() => setShowJourney(true)}
                   className="w-10 h-10 rounded-xl flex items-center justify-center text-white/28 hover:text-white/80 hover:bg-white/5 transition-all"
                 >
                   <Award className="w-[18px] h-[18px]" />
@@ -535,12 +498,8 @@ export default function App() {
                 </div>
                 <button
                   onClick={handleEndSession}
-                  disabled={isGeneratingBadge}
-                  className="glass-panel px-4 py-1.5 text-[11px] uppercase tracking-widest hover:bg-white/[0.06] transition-all flex items-center gap-2 disabled:opacity-40 flex-shrink-0"
+                  className="glass-panel px-4 py-1.5 text-[11px] uppercase tracking-widest hover:bg-white/[0.06] transition-all flex items-center gap-2 flex-shrink-0"
                 >
-                  {isGeneratingBadge ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : null}
                   <span className="hidden sm:inline">End Session</span>
                 </button>
               </header>
@@ -620,7 +579,9 @@ export default function App() {
                       initial={{ opacity: 0, y: 30 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 20 }}
-                      className="w-full max-w-2xl mx-auto mt-2 mb-4"
+                      className={`w-full mx-auto mt-2 mb-4 ${
+                        activeDiagram.diagram.layout === "orbital" ? "max-w-4xl" : "max-w-2xl"
+                      }`}
                     >
                       <IrisCanvas
                         key={activeDiagram.callId}
@@ -698,12 +659,11 @@ export default function App() {
                     totalSteps={lessonDoneSteps}
                     irisText={tutorText}
                     isSpeaking={isSpeaking}
-                    isGeneratingBadge={isGeneratingBadge}
                     recapStatus={recapStatus.status}
                     recapMessage={recapStatus.message}
                     recapError={recapStatus.error}
-                    onOpenJourney={() => setShowBadges(true)}
-                    onClaim={handleClaimBadge}
+                    onOpenJourney={() => setShowJourney(true)}
+                    onFinish={handleFinishLesson}
                   />
                 )}
               </AnimatePresence>
@@ -728,13 +688,12 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {showBadges && (
-          <BadgeGallery
-            badges={badges}
+        {showJourney && (
+          <RecapJourney
             recaps={recaps}
             isLoadingRecaps={isLoadingRecaps}
             recapStatus={recapStatus}
-            onClose={() => setShowBadges(false)}
+            onClose={() => setShowJourney(false)}
           />
         )}
       </AnimatePresence>

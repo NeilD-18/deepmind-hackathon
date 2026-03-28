@@ -37,6 +37,33 @@
   @apply backdrop-blur-3xl border border-[rgba(140,130,255,0.12)] rounded-2xl;
 }
 
+.canvas-shell {
+  border-radius: 28px;
+  border: 1px solid rgba(166, 187, 255, 0.22);
+  background:
+    radial-gradient(130% 100% at 0% 0%, rgba(116, 102, 255, 0.20) 0%, transparent 46%),
+    radial-gradient(120% 110% at 100% 100%, rgba(40, 182, 255, 0.15) 0%, transparent 52%),
+    linear-gradient(155deg, rgba(9, 12, 30, 0.98) 0%, rgba(5, 7, 20, 0.95) 100%);
+  box-shadow:
+    0 28px 65px rgba(0, 0, 0, 0.52),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 24px 70px rgba(132, 113, 255, 0.05);
+  overflow: hidden;
+}
+
+.canvas-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(150, 165, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(150, 165, 255, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at 50% 35%, black 30%, transparent 90%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 

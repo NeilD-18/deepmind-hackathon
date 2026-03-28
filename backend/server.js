@@ -154,6 +154,8 @@ wss.on('connection', (ws) => {
   let lastLessonQuiz = null;
   let liveAvailable = true;
   const stepQuizCache = new Map();
+  let suppressNextGeminiAdvance = false;
+  const completedSorterStepIds = new Set();
 
   const send = (type, payload = {}) => {
     if (ws.readyState === WebSocket.OPEN) {
@@ -452,6 +454,7 @@ wss.on('connection', (ws) => {
       recapRequested = false;
       lastLessonQuiz = null;
       stepQuizCache.clear();
+      completedSorterStepIds.clear();
       activeTopic = topic || '';
       audioChunkCount = 0;
 
@@ -519,6 +522,14 @@ wss.on('connection', (ws) => {
       // ── Planet Sorter completion ───────────────────────────────────────────
       if (description === 'Completed the Planet Sorter!') {
         if (conceptId) {
+          const sorterStep = getCurrentStep(lessonSteps, currentStepIndex);
+          const sorterStepId = sorterStep?.id || `step-${currentStepIndex}`;
+          if (completedSorterStepIds.has(sorterStepId)) {
+            logEvent('system', 'Sorter completion ignored', 'duplicate completion event');
+            return;
+          }
+          completedSorterStepIds.add(sorterStepId);
+
           bkt.updateConcept(conceptId, true);
           const mastery = bkt.getState();
           tracker.updateMastery(mastery);
@@ -551,11 +562,7 @@ wss.on('connection', (ws) => {
 
       // ── Regular diagram node tap ──────────────────────────────────────────
       if (conceptId) {
-        bkt.updateConcept(conceptId, true);
-        const mastery = bkt.getState();
-        tracker.updateMastery(mastery);
-        send('bkt_update', { concepts: mastery });
-        logEvent('bkt', 'Concept interaction', description);
+        logEvent('engage', 'Concept interaction', description);
       }
 
       const masteryPct = conceptId
@@ -665,17 +672,35 @@ wss.on('connection', (ws) => {
           lastLessonQuiz = null;
         }
 
+        if (qa.correct) {
+          suppressNextGeminiAdvance = true;
+          const advanced = advanceLessonStep();
+          if (liveAvailable) {
+            if (advanced.done) {
+              await gemini.send(
+                'The student just answered the final lesson quiz correctly and the lesson is now complete. ' +
+                'Give a warm 2-sentence celebration. DO NOT call advance_to_next_step.'
+              );
+            } else {
+              await gemini.send(
+                `The student answered correctly and the server has ALREADY advanced to the next lesson step ` +
+                `("${advanced.step?.title ?? 'Next Step'}") and displayed its diagram. ` +
+                `Celebrate in 1 short sentence, then briefly introduce this new step in 1 short sentence. ` +
+                `DO NOT call advance_to_next_step or show_lesson_diagram.`
+              );
+            }
+          } else {
+            sendTutorFallback('Correct! Great job. Let’s go to the next step.');
+          }
+          return;
+        }
+
         if (liveAvailable) {
           await gemini.send(
             `The student just answered the quiz. They selected option ${qa.selectedIndex + 1} — ` +
-            (qa.correct
-              ? `which is CORRECT! Celebrate warmly in 1 sentence, then continue the lesson.`
-              : `which is WRONG. Give a kind hint (not the answer) and encourage them to try again.`) +
+            `which is WRONG. Give a kind hint (not the answer) and encourage them to try again.` +
             (masteryPct !== null ? ` Their mastery of "${qa.conceptId}" is now ${masteryPct}%.` : '')
           );
-        } else if (qa.correct) {
-          sendTutorFallback('Correct! Great job. Let’s go to the next step.');
-          advanceLessonStep();
         } else {
           sendTutorFallback('Nice try. Take another look at the diagram and try again.');
           const stepDiagram = getCurrentStep(lessonSteps, currentStepIndex);
@@ -728,7 +753,33 @@ wss.on('connection', (ws) => {
   });
 
   // ── Expose callbacks to geminiAdapter via closure ─────────────────────────
-  gemini.setAdvanceLessonCallback(() => advanceLessonStep());
+  gemini.setAdvanceLessonCallback(() => {
+    if (suppressNextGeminiAdvance) {
+      suppressNextGeminiAdvance = false;
+      const step = getCurrentStep(lessonSteps, currentStepIndex);
+      if (!step) {
+        return {
+          done: true,
+          message: 'Lesson is already complete or there is no active step.',
+        };
+      }
+      return {
+        done: false,
+        stepIndex: currentStepIndex,
+        totalSteps: lessonSteps.length,
+        step: {
+          title: step.title,
+          conceptId: step.conceptId,
+          objective: step.objective,
+          hasDiagram: !!step.diagram,
+          hasQuiz: !!step.quiz,
+          quizQuestion: step.quiz?.question ?? null,
+        },
+        message: 'Step already advanced by server after quiz correctness. Continue from current step.',
+      };
+    }
+    return advanceLessonStep();
+  });
 
   gemini.setGetLessonQuizCallback(() => getLessonQuizForCurrentStep());
 
