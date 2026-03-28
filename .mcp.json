@@ -1,10 +1,9 @@
 {
   "mcpServers": {
     "gemini-api-docs-mcp.dev": {
-      "command": "npx",
+      "command": "uvx",
       "args": [
-        "-y",
-        "gemini-api-docs-mcp.dev"
+        "gemini-api-docs-mcp"
       ]
     }
   }

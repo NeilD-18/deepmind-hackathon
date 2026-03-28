@@ -22,13 +22,14 @@ function useAudioLevel() {
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
     ctxRef.current?.close();
-    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current?.getTracks().forEach((t) => t.stop());
   }, []);
 
   const start = useCallback(async () => {
     stop();
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const ctx = new (window.AudioContext ||
+        (window as any).webkitAudioContext)();
       ctxRef.current = ctx;
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
@@ -58,14 +59,19 @@ function useAudioLevel() {
   return { levelRef, ready, error, start };
 }
 
-export function BreathingOrb({ isListening, isSpeaking, className, onClick }: BreathingOrbProps) {
+export function BreathingOrb({
+  isListening,
+  isSpeaking,
+  className,
+  onClick,
+}: BreathingOrbProps) {
   const { levelRef, ready, error, start } = useAudioLevel();
   const [level, setLevel] = useState(0);
 
   useEffect(() => {
     let raf = 0;
     const update = () => {
-      setLevel(prev => prev + (levelRef.current - prev) * 0.25);
+      setLevel((prev) => prev + (levelRef.current - prev) * 0.25);
       raf = requestAnimationFrame(update);
     };
     update();
@@ -75,7 +81,7 @@ export function BreathingOrb({ isListening, isSpeaking, className, onClick }: Br
   const amplitude = 0.18 + level * 1.7;
   const speed = 0.75 + level * 0.5;
   const scale = 1 + level * 0.35;
-  const glowOpacity = 0.25 + level * 2.45;
+  const glowOpacity = 0.15 + level * 1.8;
 
   const handleClick = () => {
     if (!ready) {
@@ -85,56 +91,67 @@ export function BreathingOrb({ isListening, isSpeaking, className, onClick }: Br
   };
 
   return (
-    <div className={cn("relative flex flex-col items-center justify-center", className)}>
-      <div 
+    <div
+      className={cn(
+        "relative flex flex-col items-center justify-center",
+        className
+      )}
+    >
+      <div
         onClick={handleClick}
-        className="relative w-[240px] md:w-[280px] aspect-square cursor-pointer group"
+        className="relative w-full max-w-[220px] md:max-w-[260px] aspect-square cursor-pointer group"
       >
-        {/* Outer Glow Ring */}
-        <div 
-          className="absolute inset-0 rounded-full bg-orange-500 blur-[130px] transition-opacity duration-500" 
-          style={{ opacity: glowOpacity }} 
+        {/* Outer Glow */}
+        <div
+          className="absolute inset-[-20%] rounded-full bg-[var(--color-accent)] blur-[100px] transition-opacity duration-700"
+          style={{ opacity: glowOpacity }}
         />
-        
-        {/* Main Orb Body */}
-        <div 
-          className="relative h-full w-full rounded-full overflow-hidden shadow-[0_0_120px_rgba(255,78,0,0.3)] border border-white/10" 
-          style={{ 
-            transform: `scale(${scale})`, 
-            transition: "transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1)" 
+
+        {/* Orb Body */}
+        <div
+          className="relative h-full w-full rounded-full overflow-hidden shadow-[0_0_80px_rgba(120,100,240,0.2)] border border-white/[0.08]"
+          style={{
+            transform: `scale(${scale})`,
+            transition: "transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1)",
           }}
         >
-          <Iridescence 
-            amplitude={amplitude} 
-            speed={speed} 
-            color={[1, 0.4, 0.1]} // Warm orange theme
+          <Iridescence
+            amplitude={amplitude}
+            speed={speed}
+            color={[0.45, 0.35, 1.0]}
           />
-          
-          {/* Internal Shimmer Overlay */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(255,255,255,0.15),transparent)] pointer-events-none" />
+
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.1),transparent)] pointer-events-none" />
         </div>
 
-        {/* Interaction Prompt Overlay */}
+        {/* Hover Prompt */}
         {!ready && !error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-[4px] rounded-full opacity-0 group-hover:opacity-100 transition-all duration-500">
+          <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-[3px] rounded-full opacity-0 group-hover:opacity-100 transition-all duration-500">
             <div className="flex flex-col items-center gap-2">
-              <span className="text-[10px] uppercase tracking-[0.4em] font-bold text-white/90">Activate Lumina</span>
-              <div className="w-8 h-[1px] bg-white/30" />
+              <span className="text-[10px] uppercase tracking-[0.35em] font-semibold text-white/90">
+                Activate Iris
+              </span>
+              <div className="w-6 h-px bg-white/25" />
             </div>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="mt-8 flex flex-col items-center gap-4 animate-in fade-in slide-in-from-bottom-4">
-          <div className="px-4 py-2 glass-panel border-red-500/30 bg-red-500/5">
-            <p className="text-red-400 text-[10px] font-mono uppercase tracking-[0.2em]">
-              {error.includes("Permission denied") ? "Microphone Access Required" : `Audio Error: ${error}`}
+        <div className="mt-8 flex flex-col items-center gap-4">
+          <div className="px-4 py-2 glass-panel border-red-500/20 bg-red-500/5">
+            <p className="text-red-400 text-[10px] font-mono uppercase tracking-[0.15em]">
+              {error.includes("Permission denied")
+                ? "Microphone Access Required"
+                : `Audio Error: ${error}`}
             </p>
           </div>
-          <button 
-            onClick={(e) => { e.stopPropagation(); start(); }}
-            className="text-[10px] uppercase tracking-widest text-white/40 hover:text-white underline underline-offset-8 transition-colors"
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              start();
+            }}
+            className="text-[10px] uppercase tracking-widest text-white/35 hover:text-white/80 underline underline-offset-8 transition-colors"
           >
             Try Again
           </button>
@@ -143,14 +160,18 @@ export function BreathingOrb({ isListening, isSpeaking, className, onClick }: Br
 
       {/* Listening Indicator */}
       {ready && (
-        <div className="mt-8 flex gap-1">
+        <div className="mt-8 flex gap-[3px]">
           {[0, 1, 2].map((i) => (
             <motion.div
               key={i}
-              animate={{ height: [4, 12, 4] }}
-              transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.1 }}
-              className="w-1 bg-orange-400 rounded-full"
-              style={{ height: 4 + level * 20 }}
+              animate={{ height: [3, 14, 3] }}
+              transition={{
+                duration: 0.6,
+                repeat: Infinity,
+                delay: i * 0.12,
+              }}
+              className="w-[3px] bg-[var(--color-accent)] rounded-full"
+              style={{ height: 3 + level * 18 }}
             />
           ))}
         </div>

@@ -62,4 +62,4 @@ Work proceeds in phases. **Stop after each phase** for explicit approval before 
 
 ## Naming
 
-Project branding: **TutorLens** (formerly TutorPip).
+Project branding: **Iris** (formerly TutorLens / TutorPip).
