@@ -1,0 +1,8 @@
+{
+  "name": "Lumina: Interactive AI Tutor",
+  "description": "An AI-powered tutor that uses the Gemini Live API to observe student body language and provide real-time visual aids and personalized feedback.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
